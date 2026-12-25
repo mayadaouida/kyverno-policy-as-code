@@ -1,0 +1,17 @@
+# Violates disallow-privileged / privilege-escalation
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-privilege-escalation
+  namespace: vprofileapp
+  labels: {team: devops, environment: dev}
+spec:
+  securityContext: {runAsNonRoot: true, runAsUser: 65534}
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: [sleep, "3600"]
+      securityContext: {allowPrivilegeEscalation: true}
+      resources:
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {cpu: 50m, memory: 32Mi}

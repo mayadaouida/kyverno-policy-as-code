@@ -1,0 +1,23 @@
+# Justified exception. Prometheus node-exporter measures the node itself, so it
+# has to see the network, processes and file systems of the node (read-only).
+# It covers this one DaemonSet and these rules only. Every other rule still applies.
+# Requested by: platform team. Review again: every 6 months.
+apiVersion: kyverno.io/v2
+kind: PolicyException
+metadata:
+  name: node-exporter-host-access
+  namespace: platform-config
+spec:
+  exceptions:
+    - policyName: disallow-host-access
+      ruleNames:
+        - host-namespaces
+        - autogen-host-namespaces
+        - host-path
+        - autogen-host-path
+  match:
+    any:
+      - resources:
+          kinds: [Pod, DaemonSet]
+          namespaces: [observability]
+          names: [node-exporter, node-exporter-*]

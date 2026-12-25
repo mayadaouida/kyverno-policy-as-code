@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: explicit-pod
+  namespace: demo-team
+  labels: {team: payments, environment: prod}
+spec:
+  securityContext: {runAsNonRoot: false, seccompProfile: {type: Localhost, localhostProfile: a.json}}
+  containers:
+    - name: app
+      image: busybox:1.37
+      securityContext: {allowPrivilegeEscalation: true, readOnlyRootFilesystem: false}
+      resources:
+        limits: {memory: 1Gi}

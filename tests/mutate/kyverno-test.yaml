@@ -1,0 +1,19 @@
+# Missing values are added, existing ones are not touched
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: mutate
+policies:
+  - ../../policies/mutate/add-labels.yaml
+  - ../../policies/mutate/add-secure-defaults.yaml
+resources:
+  - resources.yaml
+variables: values.yaml
+results:
+  - {policy: add-standard-labels, rule: team-and-environment, kind: Pod, resources: [demo-team/bare-pod], patchedResources: bare-pod-labeled.yaml, result: pass}
+  - {policy: add-secure-defaults, rule: pod-security-context, kind: Pod, resources: [demo-team/bare-pod], patchedResources: bare-pod-patched.yaml, result: pass}
+  - {policy: add-secure-defaults, rule: container-security-context, kind: Pod, resources: [demo-team/bare-pod], patchedResources: bare-pod-patched.yaml, result: pass}
+  - {policy: add-secure-defaults, rule: default-resources, kind: Pod, resources: [demo-team/bare-pod], patchedResources: bare-pod-patched.yaml, result: pass}
+  - {policy: add-secure-defaults, rule: container-security-context, kind: Pod, resources: [vprofileapp/strict-pod], result: pass}
+  - {policy: add-secure-defaults, rule: default-resources, kind: Pod, resources: [vprofileapp/strict-pod], result: skip}
+  - {policy: add-secure-defaults, rule: default-resources, kind: Pod, resources: [demo-team/explicit-pod], patchedResources: explicit-pod-patched.yaml, result: skip}

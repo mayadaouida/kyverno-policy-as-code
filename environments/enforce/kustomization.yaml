@@ -1,0 +1,13 @@
+# Step 2: the same policies, but violations are blocked
+resources:
+  - ../audit
+patches:
+  # Policies with one rule
+  - target: {kind: ClusterPolicy, name: require-resources}
+    patch: |-
+      - {op: replace, path: /spec/rules/0/validate/failureAction, value: Enforce}
+  # Policies with two rules
+  - target: {kind: ClusterPolicy, name: disallow-privileged|require-run-as-non-root|restrict-images|disallow-host-access}
+    patch: |-
+      - {op: replace, path: /spec/rules/0/validate/failureAction, value: Enforce}
+      - {op: replace, path: /spec/rules/1/validate/failureAction, value: Enforce}

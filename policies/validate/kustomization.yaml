@@ -1,0 +1,6 @@
+resources:
+  - disallow-host-access.yaml
+  - disallow-privileged.yaml
+  - require-resources.yaml
+  - require-run-as-non-root.yaml
+  - restrict-images.yaml

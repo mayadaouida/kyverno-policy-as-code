@@ -1,0 +1,4 @@
+resources:
+  - clone-pull-secret.yaml
+  - default-deny-networkpolicy.yaml
+  - namespace-limits.yaml

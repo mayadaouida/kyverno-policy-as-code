@@ -1,0 +1,8 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Values
+metadata: {name: values}
+namespaceSelector:
+  - name: vprofileapp
+    labels: {policy.vprofile.io/resource-defaults: disabled}
+  - name: demo-team
+    labels: {kubernetes.io/metadata.name: demo-team}

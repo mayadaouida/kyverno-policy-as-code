@@ -1,0 +1,64 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: restrict-images
+  annotations:
+    policies.kyverno.io/title: Allow trusted images only
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Images must come from a trusted registry and carry a fixed version.
+spec:
+  # Also check resources that were already running
+  background: true
+  rules:
+    - name: trusted-registries
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      exclude:
+        any:
+          - resources:
+              namespaces: [kube-system, kube-public, kube-node-lease, kyverno]
+      validate:
+        failureAction: Audit
+        message: >-
+          Image registry not trusted. Allowed: docker.io/library, docker.io/prom, ghcr.io/kyverno and vprofile.local. To add another one, open a pull request that changes policies/validate/restrict-images.yaml.
+        deny:
+          conditions:
+            any:
+              # Every image of the Pod as registry/path. A short name such as
+              # "nginx" is read as docker.io/library/nginx.
+              - key: >-
+                  {{ images.[containers, initContainers, ephemeralContainers][] | [?@].values(@)[]
+                  | [].regex_replace_all('^docker.io/([^/]+)$', join('/', [registry, path]), 'docker.io/library/$1') }}
+                operator: AnyNotIn
+                value:
+                  - docker.io/library/*
+                  - docker.io/prom/*
+                  - ghcr.io/kyverno/*
+                  # The team's own images, built and loaded into the cluster
+                  - vprofile.local/*
+    - name: fixed-image-tag
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      exclude:
+        any:
+          - resources:
+              namespaces: [kube-system, kube-public, kube-node-lease, kyverno]
+      validate:
+        failureAction: Audit
+        message: >-
+          The latest tag, or no tag at all, is not allowed. Use a fixed version, for example nginx:1.29.4.
+        pattern:
+          spec:
+            =(ephemeralContainers):
+              - image: "*:* & !*:latest"
+            =(initContainers):
+              - image: "*:* & !*:latest"
+            containers:
+              - image: "*:* & !*:latest"

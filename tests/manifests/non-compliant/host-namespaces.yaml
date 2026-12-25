@@ -1,0 +1,22 @@
+# Violates disallow-host-access / host-namespaces
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-host-namespaces
+  namespace: vprofileapp
+  labels: {team: devops, environment: dev}
+spec:
+  securityContext: {runAsNonRoot: true, runAsUser: 65534}
+  hostNetwork: true
+  hostPID: true
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: [sleep, "3600"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: [ALL]}
+      resources:
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {cpu: 50m, memory: 32Mi}

@@ -1,0 +1,20 @@
+# Violates require-run-as-non-root / run-as-user-not-zero
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-root-user
+  namespace: vprofileapp
+  labels: {team: devops, environment: dev}
+spec:
+  securityContext: {runAsUser: 0}
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: [sleep, "3600"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: [ALL]}
+      resources:
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {cpu: 50m, memory: 32Mi}

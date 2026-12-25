@@ -1,0 +1,68 @@
+# Kyverno generates default-deny-all in this namespace. Each policy below opens
+# one path that the application needs.
+# DNS
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-dns, namespace: vprofileapp}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+---
+# Visitors reach Tomcat; Tomcat reaches its three backends and nothing else
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: tomcat, namespace: vprofileapp}
+spec:
+  podSelector:
+    matchLabels: {app: tomcat}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - {protocol: TCP, port: 8080}
+  egress:
+    - to: [{podSelector: {matchLabels: {app: mariadb}}}]
+      ports: [{protocol: TCP, port: 3306}]
+    - to: [{podSelector: {matchLabels: {app: memcached}}}]
+      ports: [{protocol: TCP, port: 11211}]
+    - to: [{podSelector: {matchLabels: {app: rabbitmq}}}]
+      ports: [{protocol: TCP, port: 5672}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: mariadb-from-tomcat, namespace: vprofileapp}
+spec:
+  podSelector:
+    matchLabels: {app: mariadb}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app: tomcat}}}]
+      ports: [{protocol: TCP, port: 3306}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: memcached-from-tomcat, namespace: vprofileapp}
+spec:
+  podSelector:
+    matchLabels: {app: memcached}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app: tomcat}}}]
+      ports: [{protocol: TCP, port: 11211}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: rabbitmq-from-tomcat, namespace: vprofileapp}
+spec:
+  podSelector:
+    matchLabels: {app: rabbitmq}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app: tomcat}}}]
+      ports: [{protocol: TCP, port: 5672}]

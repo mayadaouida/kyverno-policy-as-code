@@ -1,0 +1,158 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: add-secure-defaults
+  annotations:
+    policies.kyverno.io/title: Add secure defaults
+    policies.kyverno.io/category: Secure Defaults
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/description: >-
+      Fills in a security context and resources when they are missing. A value
+      that the developer wrote is never changed, so an insecure value stays as it
+      is and the validate policies reject it.
+spec:
+  background: false
+  rules:
+    # +( ) means: add only when missing
+    - name: pod-security-context
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      exclude:
+        any:
+          - resources:
+              namespaces: [kube-system, kube-public, kube-node-lease, kyverno]
+      mutate:
+        patchStrategicMerge:
+          spec:
+            securityContext:
+              +(runAsNonRoot): true
+              +(seccompProfile):
+                type: RuntimeDefault
+    - name: container-security-context
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      exclude:
+        any:
+          - resources:
+              namespaces: [kube-system, kube-public, kube-node-lease, kyverno]
+      mutate:
+        foreach:
+          - list: request.object.spec.containers
+            preconditions:
+              all:
+                # Kubernetes refuses privileged + allowPrivilegeEscalation: false with
+                # its own error. Leave these alone so our policy message is shown.
+                - key: "{{ element.securityContext.privileged || `false` }}"
+                  operator: Equals
+                  value: false
+                - key: "{{ element.securityContext.capabilities.add || `[]` }}"
+                  operator: AllNotIn
+                  value: [SYS_ADMIN, CAP_SYS_ADMIN]
+            patchStrategicMerge:
+              spec:
+                containers:
+                  - (name): "{{ element.name }}"
+                    securityContext:
+                      +(allowPrivilegeEscalation): false
+                      +(readOnlyRootFilesystem): true
+    - name: init-container-security-context
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      exclude:
+        any:
+          - resources:
+              namespaces: [kube-system, kube-public, kube-node-lease, kyverno]
+      preconditions:
+        all:
+          - key: "{{ request.object.spec.initContainers[] || `[]` | length(@) }}"
+            operator: GreaterThan
+            value: 0
+      mutate:
+        foreach:
+          - list: request.object.spec.initContainers
+            preconditions:
+              all:
+                # Kubernetes refuses privileged + allowPrivilegeEscalation: false with
+                # its own error. Leave these alone so our policy message is shown.
+                - key: "{{ element.securityContext.privileged || `false` }}"
+                  operator: Equals
+                  value: false
+                - key: "{{ element.securityContext.capabilities.add || `[]` }}"
+                  operator: AllNotIn
+                  value: [SYS_ADMIN, CAP_SYS_ADMIN]
+            patchStrategicMerge:
+              spec:
+                initContainers:
+                  - (name): "{{ element.name }}"
+                    securityContext:
+                      +(allowPrivilegeEscalation): false
+                      +(readOnlyRootFilesystem): true
+    # Only for containers that define no resources at all. A container with half of
+    # them is rejected by require-resources, because guessing the other half could
+    # give a limit below the request.
+    - name: default-resources
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      exclude:
+        any:
+          - resources:
+              namespaces: [kube-system, kube-public, kube-node-lease, kyverno]
+          # Strict namespaces: teams must size their own workloads
+          - resources:
+              namespaceSelector:
+                matchLabels: {policy.vprofile.io/resource-defaults: disabled}
+      mutate:
+        foreach:
+          - list: request.object.spec.containers
+            preconditions:
+              all:
+                - key: "{{ element.resources.requests || element.resources.limits || '' }}"
+                  operator: Equals
+                  value: ""
+            patchStrategicMerge:
+              spec:
+                containers:
+                  - (name): "{{ element.name }}"
+                    resources:
+                      requests: {cpu: 50m, memory: 64Mi}
+                      limits: {cpu: 250m, memory: 256Mi}
+    - name: init-container-default-resources
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      exclude:
+        any:
+          - resources:
+              namespaces: [kube-system, kube-public, kube-node-lease, kyverno]
+          - resources:
+              namespaceSelector:
+                matchLabels: {policy.vprofile.io/resource-defaults: disabled}
+      preconditions:
+        all:
+          - key: "{{ request.object.spec.initContainers[] || `[]` | length(@) }}"
+            operator: GreaterThan
+            value: 0
+      mutate:
+        foreach:
+          - list: request.object.spec.initContainers
+            preconditions:
+              all:
+                - key: "{{ element.resources.requests || element.resources.limits || '' }}"
+                  operator: Equals
+                  value: ""
+            patchStrategicMerge:
+              spec:
+                initContainers:
+                  - (name): "{{ element.name }}"
+                    resources:
+                      requests: {cpu: 50m, memory: 64Mi}
+                      limits: {cpu: 250m, memory: 256Mi}

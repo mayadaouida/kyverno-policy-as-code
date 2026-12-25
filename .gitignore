@@ -1,0 +1,7 @@
+# Credentials never go to Git
+*secret.yaml
+!tests/generate/generated-secret.yaml
+.env
+*.log
+.DS_Store
+Thumbs.db

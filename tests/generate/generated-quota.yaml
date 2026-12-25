@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata: {name: default-quota, namespace: demo-team}
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: 3Gi
+    limits.cpu: "6"
+    limits.memory: 6Gi
+    pods: "20"
+    persistentvolumeclaims: "5"

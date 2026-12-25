@@ -1,0 +1,53 @@
+# Every rule must accept the compliant manifests and reject its bad one
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: validate
+policies:
+  - ../../policies/validate/disallow-privileged.yaml
+  - ../../policies/validate/require-run-as-non-root.yaml
+  - ../../policies/validate/require-resources.yaml
+  - ../../policies/validate/restrict-images.yaml
+  - ../../policies/validate/disallow-host-access.yaml
+resources:
+  - ../manifests/compliant/pod.yaml
+  - ../manifests/compliant/deployment.yaml
+  - ../manifests/non-compliant/privileged.yaml
+  - ../manifests/non-compliant/privilege-escalation.yaml
+  - ../manifests/non-compliant/root-user.yaml
+  - ../manifests/non-compliant/root-allowed.yaml
+  - ../manifests/non-compliant/no-resources.yaml
+  - ../manifests/non-compliant/untrusted-registry.yaml
+  - ../manifests/non-compliant/untrusted-docker-hub.yaml
+  - ../manifests/non-compliant/latest-tag.yaml
+  - ../manifests/non-compliant/host-namespaces.yaml
+  - ../manifests/non-compliant/host-path.yaml
+results:
+  - {policy: disallow-privileged, rule: privileged-containers, kind: Pod, resources: [vprofileapp/good-pod], result: pass}
+  - {policy: disallow-privileged, rule: privileged-containers, kind: Deployment, resources: [vprofileapp/good-deployment], result: pass}
+  - {policy: disallow-privileged, rule: privileged-containers, kind: Pod, resources: [vprofileapp/bad-privileged], result: fail}
+  - {policy: disallow-privileged, rule: privilege-escalation, kind: Pod, resources: [vprofileapp/good-pod], result: pass}
+  - {policy: disallow-privileged, rule: privilege-escalation, kind: Deployment, resources: [vprofileapp/good-deployment], result: pass}
+  - {policy: disallow-privileged, rule: privilege-escalation, kind: Pod, resources: [vprofileapp/bad-privilege-escalation], result: fail}
+  - {policy: require-run-as-non-root, rule: run-as-user-not-zero, kind: Pod, resources: [vprofileapp/good-pod], result: pass}
+  - {policy: require-run-as-non-root, rule: run-as-user-not-zero, kind: Deployment, resources: [vprofileapp/good-deployment], result: pass}
+  - {policy: require-run-as-non-root, rule: run-as-user-not-zero, kind: Pod, resources: [vprofileapp/bad-root-user], result: fail}
+  - {policy: require-run-as-non-root, rule: run-as-non-root, kind: Pod, resources: [vprofileapp/good-pod], result: pass}
+  - {policy: require-run-as-non-root, rule: run-as-non-root, kind: Deployment, resources: [vprofileapp/good-deployment], result: pass}
+  - {policy: require-run-as-non-root, rule: run-as-non-root, kind: Pod, resources: [vprofileapp/bad-root-allowed], result: fail}
+  - {policy: require-resources, rule: requests-and-limits, kind: Pod, resources: [vprofileapp/good-pod], result: pass}
+  - {policy: require-resources, rule: requests-and-limits, kind: Deployment, resources: [vprofileapp/good-deployment], result: pass}
+  - {policy: require-resources, rule: requests-and-limits, kind: Pod, resources: [vprofileapp/bad-no-resources], result: fail}
+  - {policy: restrict-images, rule: trusted-registries, kind: Pod, resources: [vprofileapp/good-pod], result: pass}
+  - {policy: restrict-images, rule: trusted-registries, kind: Deployment, resources: [vprofileapp/good-deployment], result: pass}
+  - {policy: restrict-images, rule: trusted-registries, kind: Pod, resources: [vprofileapp/bad-untrusted-registry], result: fail}
+  - {policy: restrict-images, rule: trusted-registries, kind: Pod, resources: [vprofileapp/bad-untrusted-docker-hub], result: fail}
+  - {policy: restrict-images, rule: fixed-image-tag, kind: Pod, resources: [vprofileapp/good-pod], result: pass}
+  - {policy: restrict-images, rule: fixed-image-tag, kind: Deployment, resources: [vprofileapp/good-deployment], result: pass}
+  - {policy: restrict-images, rule: fixed-image-tag, kind: Pod, resources: [vprofileapp/bad-latest-tag], result: fail}
+  - {policy: disallow-host-access, rule: host-namespaces, kind: Pod, resources: [vprofileapp/good-pod], result: pass}
+  - {policy: disallow-host-access, rule: host-namespaces, kind: Deployment, resources: [vprofileapp/good-deployment], result: pass}
+  - {policy: disallow-host-access, rule: host-namespaces, kind: Pod, resources: [vprofileapp/bad-host-namespaces], result: fail}
+  - {policy: disallow-host-access, rule: host-path, kind: Pod, resources: [vprofileapp/good-pod], result: pass}
+  - {policy: disallow-host-access, rule: host-path, kind: Deployment, resources: [vprofileapp/good-deployment], result: pass}
+  - {policy: disallow-host-access, rule: host-path, kind: Pod, resources: [vprofileapp/bad-host-path], result: fail}

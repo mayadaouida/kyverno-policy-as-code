@@ -1,0 +1,102 @@
+# A small Prometheus that stores the compliance metrics, so the trend is visible
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: prometheus, namespace: observability}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: prometheus-config, namespace: observability}
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 30s
+      evaluation_interval: 30s
+    rule_files: [/etc/prometheus/rules.yml]
+    scrape_configs:
+      - job_name: policy-reporter
+        static_configs: [{targets: ["policy-reporter.policy-reporter:8080"]}]
+      - job_name: kyverno
+        static_configs: [{targets: ["kyverno-svc-metrics.kyverno:8000"]}]
+      - job_name: node-exporter
+        static_configs: [{targets: ["node-exporter.observability:9100"]}]
+  rules.yml: |
+    groups:
+      - name: compliance
+        rules:
+          # source="kyverno" is the state of resources that exist. Blocked requests
+          # come from source="Kyverno Event" and are counted apart.
+          - record: compliance:policy_failures:count
+            expr: count by (namespace, policy, severity) (policy_report_result{source="kyverno", status="fail"} == 1)
+          - record: compliance:blocked_requests:count
+            expr: count by (namespace, policy, severity) (policy_report_result{source="Kyverno Event"} == 1)
+          - record: compliance:pass_ratio
+            expr: count(policy_report_result{source="kyverno", status="pass"} == 1) / count(policy_report_result{source="kyverno", status=~"pass|fail"} == 1)
+          - alert: HighSeverityPolicyViolation
+            expr: compliance:policy_failures:count{severity="high"} > 0
+            for: 5m
+            annotations:
+              summary: "{{ $labels.policy }} fails in namespace {{ $labels.namespace }}"
+          - alert: KyvernoDown
+            expr: up{job="kyverno"} == 0
+            for: 5m
+            labels: {severity: critical}
+            annotations:
+              summary: Kyverno does not answer, new workloads may be refused
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: observability
+  labels: {app: prometheus}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: prometheus}
+  template:
+    metadata:
+      labels: {app: prometheus}
+    spec:
+      serviceAccountName: prometheus
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.8.1
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=3d
+          ports: [{name: http, containerPort: 9090}]
+          readinessProbe:
+            httpGet: {path: /-/ready, port: http}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: config, mountPath: /etc/prometheus, readOnly: true}
+            - {name: data, mountPath: /prometheus}
+      volumes:
+        - name: config
+          configMap: {name: prometheus-config}
+        # Lab setup: the history is lost when the Pod is replaced
+        - name: data
+          emptyDir: {sizeLimit: 1Gi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: prometheus, namespace: observability, labels: {app: prometheus}}
+spec:
+  selector: {app: prometheus}
+  ports: [{name: http, port: 9090, targetPort: http}]

@@ -1,0 +1,117 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: generate-namespace-limits
+  annotations:
+    policies.kyverno.io/title: ResourceQuota and LimitRange
+    policies.kyverno.io/category: Namespace Baseline
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/description: >-
+      A new namespace gets a ResourceQuota and a LimitRange, so one team cannot use up the whole cluster.
+spec:
+  background: true
+  rules:
+    - name: resource-quota
+      match:
+        any:
+          - resources:
+              kinds: [Namespace]
+      exclude:
+        any:
+          - resources:
+              names:
+                - kube-*
+                - default
+                - kyverno
+                - platform-config
+                - policy-reporter
+                - observability
+      generate:
+        # Cover the namespaces that already exist too
+        generateExisting: true
+        # Restore the resource when somebody edits or deletes it
+        synchronize: true
+        apiVersion: v1
+        kind: ResourceQuota
+        name: default-quota
+        namespace: "{{ request.object.metadata.name }}"
+        data:
+          spec:
+            hard:
+              requests.cpu: "2"
+              requests.memory: 3Gi
+              limits.cpu: "6"
+              limits.memory: 6Gi
+              pods: "20"
+              persistentvolumeclaims: "5"
+    # Kyverno adds the default sizes, so this LimitRange only sets the maximum
+    - name: limit-range
+      match:
+        any:
+          - resources:
+              kinds: [Namespace]
+      exclude:
+        any:
+          - resources:
+              names:
+                - kube-*
+                - default
+                - kyverno
+                - platform-config
+                - policy-reporter
+                - observability
+          - resources:
+              kinds: [Namespace]
+              selector:
+                matchLabels: {policy.vprofile.io/resource-defaults: disabled}
+      generate:
+        # Cover the namespaces that already exist too
+        generateExisting: true
+        # Restore the resource when somebody edits or deletes it
+        synchronize: true
+        apiVersion: v1
+        kind: LimitRange
+        name: default-limits
+        namespace: "{{ request.object.metadata.name }}"
+        data:
+          spec:
+            limits:
+              - type: Pod
+                max: {cpu: "2", memory: 2Gi}
+              - type: PersistentVolumeClaim
+                max: {storage: 10Gi}
+    # Strict namespaces get no maximum per Pod here: Kubernetes checks it before
+    # Kyverno and would hide the message of require-resources.
+    - name: limit-range-strict
+      match:
+        any:
+          - resources:
+              kinds: [Namespace]
+              selector:
+                matchLabels: {policy.vprofile.io/resource-defaults: disabled}
+      exclude:
+        any:
+          - resources:
+              names:
+                - kube-*
+                - default
+                - kyverno
+                - platform-config
+                - policy-reporter
+                - observability
+      generate:
+        # Cover the namespaces that already exist too
+        generateExisting: true
+        # Restore the resource when somebody edits or deletes it
+        synchronize: true
+        apiVersion: v1
+        kind: LimitRange
+        name: default-limits
+        namespace: "{{ request.object.metadata.name }}"
+        data:
+          spec:
+            limits:
+              - type: Container
+                min: {cpu: 10m, memory: 16Mi}
+              - type: PersistentVolumeClaim
+                max: {storage: 10Gi}

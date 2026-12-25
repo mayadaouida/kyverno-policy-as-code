@@ -1,0 +1,17 @@
+# Violates require-resources / requests-and-limits
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-no-resources
+  namespace: vprofileapp
+  labels: {team: devops, environment: dev}
+spec:
+  securityContext: {runAsNonRoot: true, runAsUser: 65534}
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: [sleep, "3600"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: [ALL]}

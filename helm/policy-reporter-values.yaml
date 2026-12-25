@@ -1,0 +1,36 @@
+# Dashboard, compliance metrics and alerts
+resources:
+  requests: {cpu: 20m, memory: 64Mi}
+  limits: {cpu: 500m, memory: 256Mi}
+
+ui:
+  enabled: true
+  resources:
+    requests: {cpu: 10m, memory: 48Mi}
+    limits: {cpu: 250m, memory: 192Mi}
+
+plugin:
+  kyverno:
+    enabled: true
+    resources:
+      requests: {cpu: 10m, memory: 48Mi}
+      limits: {cpu: 250m, memory: 192Mi}
+    # A blocked request never becomes a resource, so it has no report of its own.
+    # This writes one from the Kyverno event, which brings blocked requests to the
+    # dashboard and to Slack.
+    blockReports:
+      enabled: true
+
+# Prometheus metrics on /metrics
+metrics:
+  enabled: true
+  mode: detailed
+
+target:
+  slack:
+    # scripts/set-slack-webhook.sh creates this Secret (key: webhook)
+    secretRef: slack-webhook
+    # Only these reach Slack: high and critical. The dashboard shows everything.
+    minimumSeverity: high
+    # Do not repeat old results after a restart
+    skipExistingOnStartup: true

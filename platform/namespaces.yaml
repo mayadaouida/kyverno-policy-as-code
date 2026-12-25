@@ -1,0 +1,9 @@
+# Home of the shared pull Secret and of the approved policy exceptions
+apiVersion: v1
+kind: Namespace
+metadata: {name: platform-config}
+---
+# Prometheus and node-exporter
+apiVersion: v1
+kind: Namespace
+metadata: {name: observability}

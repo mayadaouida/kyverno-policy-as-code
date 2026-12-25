@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: memcached
+  namespace: vprofileapp
+  labels: {app: memcached}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: memcached}
+  template:
+    metadata:
+      labels: {app: memcached}
+    spec:
+      serviceAccountName: memcached
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 11211
+        runAsGroup: 11211
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: memcached
+          image: memcached:1.6.47-alpine
+          # 64 MB of cache, 256 connections, 2 threads, UDP off
+          args: ["-m", "64", "-c", "256", "-t", "2", "-U", "0"]
+          ports:
+            - {name: memcached, containerPort: 11211}
+          startupProbe:
+            tcpSocket: {port: memcached}
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            tcpSocket: {port: memcached}
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: {port: memcached}
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 20m, memory: 80Mi}
+            limits: {cpu: 250m, memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: memcached
+  namespace: vprofileapp
+  labels: {app: memcached}
+spec:
+  type: ClusterIP
+  selector: {app: memcached}
+  ports:
+    - {name: memcached, port: 11211, targetPort: memcached}

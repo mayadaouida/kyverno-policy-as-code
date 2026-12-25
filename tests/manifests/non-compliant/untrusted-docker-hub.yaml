@@ -1,0 +1,21 @@
+# Violates restrict-images / trusted-registries: Docker Hub, but not an official image
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-untrusted-docker-hub
+  namespace: vprofileapp
+  labels: {team: devops, environment: dev}
+spec:
+  securityContext: {runAsNonRoot: true, runAsUser: 65534}
+  initContainers:
+    - name: init
+      image: someone/tool:1.0
+      command: ["true"]
+      securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+      resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {cpu: 50m, memory: 32Mi}}
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: [sleep, "3600"]
+      securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+      resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {cpu: 50m, memory: 32Mi}}

@@ -1,0 +1,30 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: add-standard-labels
+  annotations:
+    policies.kyverno.io/title: Add standard labels
+    policies.kyverno.io/category: Governance
+    policies.kyverno.io/severity: low
+    policies.kyverno.io/description: >-
+      Every workload carries the labels team and environment. Labels that are
+      already there are kept.
+spec:
+  background: false
+  rules:
+    - name: team-and-environment
+      match:
+        any:
+          - resources:
+              kinds: [Pod, Deployment, StatefulSet, DaemonSet, Job, CronJob]
+              operations: [CREATE]
+      exclude:
+        any:
+          - resources:
+              namespaces: [kube-system, kube-public, kube-node-lease, kyverno]
+      mutate:
+        patchStrategicMerge:
+          metadata:
+            labels:
+              +(team): devops
+              +(environment): dev

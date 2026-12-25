@@ -1,0 +1,38 @@
+# The same host access under another name: not covered by the exception
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: other-agent
+  namespace: observability
+  labels: {app: other-agent}
+spec:
+  selector:
+    matchLabels: {app: other-agent}
+  template:
+    metadata:
+      labels: {app: other-agent}
+    spec:
+      automountServiceAccountToken: false
+      hostNetwork: true
+      hostPID: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: other-agent
+          image: prom/node-exporter:v1.10.2
+          args: [--path.rootfs=/host, "--web.listen-address=:9100"]
+          ports: [{name: metrics, containerPort: 9100}]
+          resources:
+            requests: {cpu: 10m, memory: 24Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: root, mountPath: /host, readOnly: true, mountPropagation: HostToContainer}
+      volumes:
+        - name: root
+          hostPath: {path: /}

@@ -1,0 +1,21 @@
+# An old application that was running before the policies. It breaks most of the
+# rules on purpose, so the first audit report has something to show.
+# scripts/remediate-legacy.sh replaces it with legacy-app-fixed.yaml.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: legacy-web
+  namespace: vprofileapp
+  labels: {app: legacy-web}
+spec:
+  selector:
+    matchLabels: {app: legacy-web}
+  template:
+    metadata:
+      labels: {app: legacy-web}
+    spec:
+      containers:
+        - name: web
+          image: nginx
+          securityContext:
+            privileged: true

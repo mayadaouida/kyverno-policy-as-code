@@ -1,0 +1,6 @@
+# Step 1: every validate policy only reports (failureAction: Audit)
+resources:
+  - ../../policies/generate
+  - ../../policies/mutate
+  - ../../policies/validate
+  - ../../policies/exceptions

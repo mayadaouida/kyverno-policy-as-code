@@ -1,0 +1,20 @@
+# Violates restrict-images / trusted-registries
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-untrusted-registry
+  namespace: vprofileapp
+  labels: {team: devops, environment: dev}
+spec:
+  securityContext: {runAsNonRoot: true, runAsUser: 65534}
+  containers:
+    - name: app
+      image: quay.io/unknown/app:1.0
+      command: [sleep, "3600"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: [ALL]}
+      resources:
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {cpu: 50m, memory: 32Mi}

@@ -1,0 +1,31 @@
+# Nothing defined: gets the security context, the resources and the labels
+apiVersion: v1
+kind: Pod
+metadata: {name: bare-pod, namespace: demo-team}
+spec:
+  containers:
+    - {name: app, image: "busybox:1.37"}
+---
+# The same Pod in a strict namespace: no resources are added
+apiVersion: v1
+kind: Pod
+metadata: {name: strict-pod, namespace: vprofileapp}
+spec:
+  containers:
+    - {name: app, image: "busybox:1.37"}
+---
+# Values written by the developer stay as they are
+apiVersion: v1
+kind: Pod
+metadata:
+  name: explicit-pod
+  namespace: demo-team
+  labels: {team: payments, environment: prod}
+spec:
+  securityContext: {runAsNonRoot: false, seccompProfile: {type: Localhost, localhostProfile: a.json}}
+  containers:
+    - name: app
+      image: busybox:1.37
+      securityContext: {allowPrivilegeEscalation: true, readOnlyRootFilesystem: false}
+      resources:
+        limits: {memory: 1Gi}

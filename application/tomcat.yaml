@@ -1,0 +1,149 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tomcat-config
+  namespace: vprofileapp
+  labels: {app: tomcat}
+data:
+  # Service endpoints, resolved by Kubernetes DNS
+  DB_HOST: mariadb
+  DB_NAME: accounts
+  CACHE_HOST: memcached
+  RABBITMQ_HOST: rabbitmq
+  # JVM settings
+  CATALINA_OPTS: >-
+    -Xms256m -Xmx384m
+    -XX:+ExitOnOutOfMemoryError
+    -Djava.security.egd=file:/dev/urandom
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tomcat-files
+  namespace: vprofileapp
+  labels: {app: tomcat}
+data:
+  # Mounted over the file inside the image. Spring fills the ${...} values from
+  # environment variables, so no password is stored here.
+  application.properties: |
+    jdbc.driverClassName=com.mysql.cj.jdbc.Driver
+    # useInformationSchema=false: MySQL Connector/J 8 fails to start on MariaDB without it
+    jdbc.url=jdbc:mysql://${DB_HOST}:3306/${DB_NAME}?useSSL=false&useInformationSchema=false&allowPublicKeyRetrieval=true&autoReconnect=true&connectTimeout=5000&socketTimeout=10000&useUnicode=true&characterEncoding=UTF-8&zeroDateTimeBehavior=convertToNull
+    jdbc.username=${DB_USER}
+    jdbc.password=${DB_PASSWORD}
+    memcached.active.host=${CACHE_HOST}
+    memcached.active.port=11211
+    memcached.standBy.host=${CACHE_HOST}
+    memcached.standBy.port=11211
+    rabbitmq.address=${RABBITMQ_HOST}
+    rabbitmq.port=5672
+    rabbitmq.username=${RABBITMQ_USER}
+    rabbitmq.password=${RABBITMQ_PASSWORD}
+    # The code requires these keys. Elasticsearch is not part of this project.
+    elasticsearch.host=elasticsearch-not-deployed
+    elasticsearch.port=9300
+    elasticsearch.cluster=vprofile
+    elasticsearch.node=vprofilenode
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tomcat
+  namespace: vprofileapp
+  labels: {app: tomcat}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: tomcat}
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  template:
+    metadata:
+      labels: {app: tomcat}
+    spec:
+      serviceAccountName: tomcat
+      automountServiceAccountToken: false
+      # Without this Kubernetes injects RABBITMQ_PORT=tcp://..., which overrides
+      # rabbitmq.port in the application and stops it from starting.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: tomcat
+          # Built and loaded into the cluster by scripts/build-image.sh
+          image: vprofile.local/tomcat:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8080}
+          envFrom:
+            - configMapRef: {name: tomcat-config}
+          env:
+            - name: DB_USER
+              valueFrom: {secretKeyRef: {name: mariadb-secret, key: username}}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: mariadb-secret, key: password}}
+            - name: RABBITMQ_USER
+              valueFrom: {secretKeyRef: {name: rabbitmq-secret, key: username}}
+            - name: RABBITMQ_PASSWORD
+              valueFrom: {secretKeyRef: {name: rabbitmq-secret, key: password}}
+          # Up to 10 minutes to start; the other probes wait for this one
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 4
+          lifecycle:
+            # Let the Service stop sending traffic before shutdown
+            preStop:
+              exec: {command: ["sleep", "10"]}
+          resources:
+            requests: {cpu: 100m, memory: 384Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: files, mountPath: /usr/local/tomcat/webapps/ROOT/WEB-INF/classes/application.properties, subPath: application.properties, readOnly: true}
+            - {name: scratch, mountPath: /usr/local/tomcat/temp, subPath: temp}
+            - {name: scratch, mountPath: /usr/local/tomcat/work, subPath: work}
+            - {name: scratch, mountPath: /usr/local/tomcat/logs, subPath: logs}
+            - {name: scratch, mountPath: /usr/local/tomcat/tmpFiles, subPath: uploads}
+            - {name: scratch, mountPath: /tmp, subPath: tmp}
+      volumes:
+        - name: files
+          configMap: {name: tomcat-files}
+        - name: scratch
+          emptyDir: {sizeLimit: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tomcat
+  namespace: vprofileapp
+  labels: {app: tomcat}
+spec:
+  type: ClusterIP
+  selector: {app: tomcat}
+  # Login sessions live in the memory of one Tomcat pod, so each visitor
+  # has to stay on the same pod.
+  sessionAffinity: ClientIP
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 8080

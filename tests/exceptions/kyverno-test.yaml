@@ -1,0 +1,19 @@
+# The exception covers node-exporter only
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: exceptions
+policies:
+  - ../../policies/validate/disallow-host-access.yaml
+  - ../../policies/validate/disallow-privileged.yaml
+exceptions:
+  - ../../policies/exceptions/node-exporter.yaml
+resources:
+  - ../../observability/node-exporter.yaml
+  - other-daemonset.yaml
+results:
+  - {policy: disallow-host-access, rule: host-namespaces, kind: DaemonSet, resources: [observability/node-exporter], result: skip}
+  - {policy: disallow-host-access, rule: host-path, kind: DaemonSet, resources: [observability/node-exporter], result: skip}
+  - {policy: disallow-privileged, rule: privileged-containers, kind: DaemonSet, resources: [observability/node-exporter], result: pass}
+  - {policy: disallow-host-access, rule: host-namespaces, kind: DaemonSet, resources: [observability/other-agent], result: fail}
+  - {policy: disallow-host-access, rule: host-path, kind: DaemonSet, resources: [observability/other-agent], result: fail}

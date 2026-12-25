@@ -1,0 +1,62 @@
+# Kyverno chart 3.9.2 = Kyverno 1.19.2, the last release that fully supports
+# ClusterPolicy. Do not move to 1.20 without migrating the policies first.
+admissionController:
+  # High availability: the API server asks this controller about every request
+  replicas: 3
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  container:
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 384Mi}
+  rbac:
+    clusterRole:
+      # Needed to check the policy that clones the image pull Secret
+      extraResources:
+        - apiGroups: [""]
+          resources: [secrets]
+          verbs: [get, list]
+
+backgroundController:
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 256Mi}
+  rbac:
+    clusterRole:
+      # Needed to copy that Secret and keep the copies in sync
+      extraResources:
+        - apiGroups: [""]
+          resources: [secrets]
+          verbs: [get, list, watch, create, update, patch, delete]
+
+reportsController:
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 256Mi}
+
+cleanupController:
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 256Mi}
+
+config:
+  # The kyverno namespace is excluded too (default: excludeKyvernoNamespace)
+  excludeKyvernoNamespace: true
+  webhooks:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system]
+
+features:
+  # Evaluate resources that were already running before the policies
+  backgroundScan:
+    enabled: true
+    backgroundScanInterval: 10m
+  # Exceptions count only when they live in this namespace, so an application
+  # team cannot exempt itself.
+  policyExceptions:
+    enabled: true
+    namespace: platform-config

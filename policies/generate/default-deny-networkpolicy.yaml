@@ -1,0 +1,41 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: generate-default-deny
+  annotations:
+    policies.kyverno.io/title: Default-deny NetworkPolicy
+    policies.kyverno.io/category: Namespace Baseline
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/description: >-
+      A new namespace starts with all traffic blocked. Each application then opens only the paths it needs.
+spec:
+  background: true
+  rules:
+    - name: default-deny
+      match:
+        any:
+          - resources:
+              kinds: [Namespace]
+      exclude:
+        any:
+          - resources:
+              names:
+                - kube-*
+                - default
+                - kyverno
+                - platform-config
+                - policy-reporter
+                - observability
+      generate:
+        # Cover the namespaces that already exist too
+        generateExisting: true
+        # Restore the resource when somebody edits or deletes it
+        synchronize: true
+        apiVersion: networking.k8s.io/v1
+        kind: NetworkPolicy
+        name: default-deny-all
+        namespace: "{{ request.object.metadata.name }}"
+        data:
+          spec:
+            podSelector: {}
+            policyTypes: [Ingress, Egress]

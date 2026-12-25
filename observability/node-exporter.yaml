@@ -1,0 +1,47 @@
+# Reads the metrics of the node. It needs host access, which disallow-host-access
+# blocks; policies/exceptions/node-exporter.yaml is the approved exception.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-exporter
+  namespace: observability
+  labels: {app: node-exporter}
+spec:
+  selector:
+    matchLabels: {app: node-exporter}
+  template:
+    metadata:
+      labels: {app: node-exporter}
+    spec:
+      automountServiceAccountToken: false
+      hostNetwork: true
+      hostPID: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: node-exporter
+          image: prom/node-exporter:v1.10.2
+          args: [--path.rootfs=/host, "--web.listen-address=:9100"]
+          ports: [{name: metrics, containerPort: 9100}]
+          resources:
+            requests: {cpu: 10m, memory: 24Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: root, mountPath: /host, readOnly: true, mountPropagation: HostToContainer}
+      volumes:
+        - name: root
+          hostPath: {path: /}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: node-exporter, namespace: observability, labels: {app: node-exporter}}
+spec:
+  clusterIP: None
+  selector: {app: node-exporter}
+  ports: [{name: metrics, port: 9100, targetPort: metrics}]

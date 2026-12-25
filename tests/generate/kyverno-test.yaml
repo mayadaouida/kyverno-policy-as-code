@@ -1,0 +1,17 @@
+# What a new namespace receives
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: generate
+policies:
+  - ../../policies/generate/default-deny-networkpolicy.yaml
+  - ../../policies/generate/namespace-limits.yaml
+  - ../../policies/generate/clone-pull-secret.yaml
+resources:
+  - resources.yaml
+results:
+  - {policy: generate-default-deny, rule: default-deny, kind: Namespace, resources: [demo-team], generatedResource: generated-networkpolicy.yaml, result: pass}
+  - {policy: generate-namespace-limits, rule: resource-quota, kind: Namespace, resources: [demo-team], generatedResource: generated-quota.yaml, result: pass}
+  - {policy: generate-namespace-limits, rule: limit-range, kind: Namespace, resources: [demo-team], generatedResource: generated-limitrange.yaml, result: pass}
+  - {policy: generate-namespace-limits, rule: limit-range-strict, kind: Namespace, resources: [vprofileapp], generatedResource: generated-limitrange-strict.yaml, result: pass}
+  - {policy: clone-pull-secret, rule: registry-credentials, kind: Namespace, resources: [demo-team], cloneSourceResource: clone-source.yaml, generatedResource: generated-secret.yaml, result: pass}

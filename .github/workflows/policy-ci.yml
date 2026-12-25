@@ -1,0 +1,26 @@
+# Runs on every pull request. Make it a required check on main, so a policy that
+# fails its tests cannot be merged.
+name: Policy checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate-policies:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Kyverno CLI
+        run: |
+          source scripts/config.sh
+          file="kyverno-cli_${KYVERNO_VERSION}_linux_x86_64.tar.gz"
+          base="https://github.com/kyverno/kyverno/releases/download/$KYVERNO_VERSION"
+          curl -fsSLO "$base/$file"
+          curl -fsSL "$base/checksums.txt" | grep " $file\$" | sha256sum -c -
+          tar -xzf "$file" kyverno
+          sudo install kyverno /usr/local/bin/kyverno
+          rm "$file" kyverno
+      - name: Test the policies
+        run: bash validate-policies.sh

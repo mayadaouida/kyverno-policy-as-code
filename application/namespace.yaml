@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vprofileapp
+  labels:
+    # Strict namespace: a container without resources is rejected here. In other
+    # namespaces Kyverno adds default resources instead.
+    policy.vprofile.io/resource-defaults: disabled

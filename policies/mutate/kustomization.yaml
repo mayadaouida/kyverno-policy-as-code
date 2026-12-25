@@ -1,0 +1,3 @@
+resources:
+  - add-labels.yaml
+  - add-secure-defaults.yaml
