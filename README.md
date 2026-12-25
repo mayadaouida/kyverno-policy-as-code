@@ -135,3 +135,15 @@ Prometheus reads Policy Reporter, Kyverno and node-exporter. Useful queries:
 - One Minikube node: the three Kyverno replicas survive a crashed Pod, not a lost node.
 - The registry credentials are placeholders, because all images are public.
 - Prometheus keeps its history only as long as its Pod lives.
+
+## Results
+
+Run on Minikube on an Ubuntu VM. All acceptance criteria passed.
+
+- [Kyverno Pods running](docs/screenshots/01-kyverno-pods.png)
+- [Policy tests: 48 passed, 0 failed](docs/screenshots/02-cli-tests.png)
+- [Violations found in Audit mode](docs/screenshots/03-audit-failures.png)
+- [All rules in Enforce mode](docs/screenshots/04-enforce.png)
+- [Acceptance criteria](docs/screenshots/05-acceptance.png)
+- [Policy Reporter dashboard](docs/screenshots/06-dashboard.png)
+- [Slack alert](docs/screenshots/07-slack.png)
